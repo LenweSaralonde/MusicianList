@@ -1,6 +1,10 @@
 Changelog
 =========
 
+v1.17.1
+-------
+* Updated for WoW Midnight 12.1.7.
+
 v1.17.0
 -------
 * Rewrote emote management.
