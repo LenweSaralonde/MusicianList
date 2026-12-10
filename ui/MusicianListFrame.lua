@@ -335,7 +335,7 @@ function MusicianList.Frame.SetData()
 
 		rowFrame.song = song
 		rowFrame.index:SetText(song.index)
-		rowFrame.title:SetText(song.name)
+		rowFrame.title:SetText(Musician.Utils.EscapeText(song.name))
 		if MusicianList.playedSongs[song.id] then
 			rowFrame.title.text:SetTextColor(PLAYED_SONG_COLOR.r, PLAYED_SONG_COLOR.g, PLAYED_SONG_COLOR.b,
 				PLAYED_SONG_COLOR.a)
