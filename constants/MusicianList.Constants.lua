@@ -1,6 +1,6 @@
-MusicianList.MUSICIAN_API_VERSION = 29
+MusicianList.MUSICIAN_API_VERSION = 30
 
-MusicianList.STORAGE_VERSION = 7
+MusicianList.STORAGE_VERSION = 8
 MusicianList.FILE_HEADER = 'MUS8'
 
 MusicianList.CHUNK_SIZE = 2048

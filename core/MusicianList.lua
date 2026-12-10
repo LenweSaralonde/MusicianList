@@ -108,12 +108,12 @@ function MusicianList.OnReady()
 		maxLetters = 0,
 		editBoxWidth = 350,
 		OnAccept = function(self, params)
-			local name = self:GetEditBox():GetText()
+			local name = Musician.Utils.GetEditBoxSongTitle(self:GetEditBox())
 			MusicianList.SaveConfirm(name, params.fromCommandLine)
 		end,
 		EditBoxOnEnterPressed = function(self, params)
 			local parent = self:GetParent()
-			local name = parent:GetEditBox():GetText()
+			local name = Musician.Utils.GetEditBoxSongTitle(parent:GetEditBox())
 			MusicianList.SaveConfirm(name, params.fromCommandLine)
 			parent:Hide()
 		end,
@@ -121,7 +121,7 @@ function MusicianList.OnReady()
 			self:GetParent():Hide()
 		end,
 		OnShow = function(self, params)
-			self:GetEditBox():SetText(Musician.Utils.NormalizeSongName(params.name))
+			Musician.Utils.SetEditBoxSongTitle(self:GetEditBox(), Musician.Utils.NormalizeSongName(params.name))
 			self:GetEditBox():HighlightText(0)
 			self:GetEditBox():SetFocus()
 		end,
@@ -146,12 +146,12 @@ function MusicianList.OnReady()
 		maxLetters = 0,
 		editBoxWidth = 350,
 		OnAccept = function(self, params)
-			local name = self:GetEditBox():GetText()
+			local name = Musician.Utils.GetEditBoxSongTitle(self:GetEditBox())
 			MusicianList.RenameConfirm(params.id, name, params.fromCommandLine)
 		end,
 		EditBoxOnEnterPressed = function(self, params)
 			local parent = self:GetParent()
-			local name = parent:GetEditBox():GetText()
+			local name = Musician.Utils.GetEditBoxSongTitle(parent:GetEditBox())
 			MusicianList.RenameConfirm(params.id, name, params.fromCommandLine)
 			parent:Hide()
 		end,
@@ -159,7 +159,7 @@ function MusicianList.OnReady()
 			self:GetParent():Hide()
 		end,
 		OnShow = function(self, params)
-			self:GetEditBox():SetText(Musician.Utils.NormalizeSongName(params.oldName))
+			Musician.Utils.SetEditBoxSongTitle(self:GetEditBox(), Musician.Utils.NormalizeSongName(params.oldName))
 			self:GetEditBox():HighlightText(0)
 			self:GetEditBox():SetFocus()
 		end,
@@ -694,7 +694,7 @@ function MusicianList.SaveConfirm(name, fromCommandLine)
 	local song = MusicianList.GetSong(MusicianList.GetSongId(name))
 
 	if song then
-		StaticPopup_Show("MUSICIAN_LIST_OVERWRITE_CONFIRM", Musician.Utils.Highlight(name), nil, function()
+		StaticPopup_Show("MUSICIAN_LIST_OVERWRITE_CONFIRM", Musician.Utils.Highlight(Musician.Utils.EscapeText(name)), nil, function()
 			MusicianList.DoSave(name, fromCommandLine)
 		end)
 	else
@@ -724,7 +724,7 @@ function MusicianList.DoSave(name, fromCommandLine)
 	end
 
 	if fromCommandLine then
-		Musician.Utils.Print(string.gsub(MusicianList.Msg.SAVING_SONG, "{name}", Musician.Utils.Highlight(name)))
+		Musician.Utils.Print(string.gsub(MusicianList.Msg.SAVING_SONG, "{name}", Musician.Utils.Highlight(Musician.Utils.EscapeText(name))))
 	end
 
 	isSongSaving = true
@@ -802,7 +802,7 @@ function MusicianList.Load(idOrIndex, action, fromCommandLine)
 
 	-- Initiate loading process
 	if fromCommandLine then
-		Musician.Utils.Print(string.gsub(MusicianList.Msg.LOADING_SONG, "{name}", Musician.Utils.Highlight(songData.name)))
+		Musician.Utils.Print(string.gsub(MusicianList.Msg.LOADING_SONG, "{name}", Musician.Utils.Highlight(Musician.Utils.EscapeText(songData.name))))
 	end
 
 	local song = Musician.Song.create()
@@ -879,7 +879,7 @@ function MusicianList.Delete(idOrIndex, fromCommandLine)
 		return
 	end
 
-	StaticPopup_Show("MUSICIAN_LIST_DELETE_CONFIRM", Musician.Utils.Highlight(songData.name), nil,
+	StaticPopup_Show("MUSICIAN_LIST_DELETE_CONFIRM", Musician.Utils.Highlight(Musician.Utils.EscapeText(songData.name)), nil,
 		{ id = id, fromCommandLine = fromCommandLine })
 end
 
@@ -900,7 +900,7 @@ function MusicianList.DoDelete(id, fromCommandLine)
 	end
 
 	if fromCommandLine then
-		Musician.Utils.Print(string.gsub(MusicianList.Msg.SONG_DELETED, "{name}", Musician.Utils.Highlight(songData.name)))
+		Musician.Utils.Print(string.gsub(MusicianList.Msg.SONG_DELETED, "{name}", Musician.Utils.Highlight(Musician.Utils.EscapeText(songData.name))))
 	end
 end
 
@@ -922,7 +922,7 @@ function MusicianList.Rename(idOrIndex, name, fromCommandLine)
 	end
 
 	if name == nil or name == '' then
-		StaticPopup_Show("MUSICIAN_LIST_RENAME", Musician.Utils.Highlight(songData.name), nil,
+		StaticPopup_Show("MUSICIAN_LIST_RENAME", Musician.Utils.Highlight(Musician.Utils.EscapeText(songData.name)), nil,
 			{ id = id, oldName = songData.name, fromCommandLine = fromCommandLine })
 	else
 		MusicianList.RenameConfirm(id, name, fromCommandLine)
@@ -940,7 +940,7 @@ function MusicianList.RenameConfirm(id, name, fromCommandLine)
 	local song2, id2 = MusicianList.GetSong(MusicianList.GetSongId(name))
 
 	if song2 and id ~= id2 then
-		StaticPopup_Show("MUSICIAN_LIST_OVERWRITE_CONFIRM", Musician.Utils.Highlight(name), nil, function()
+		StaticPopup_Show("MUSICIAN_LIST_OVERWRITE_CONFIRM", Musician.Utils.Highlight(Musician.Utils.EscapeText(name)), nil, function()
 			MusicianList.DoRename(id, name, fromCommandLine)
 		end)
 	else
@@ -998,8 +998,8 @@ function MusicianList.DoRename(id, name, fromCommandLine)
 
 	if fromCommandLine then
 		local msg = MusicianList.Msg.SONG_RENAMED
-		msg = string.gsub(msg, "{name}", Musician.Utils.Highlight(oldName))
-		msg = string.gsub(msg, "{newName}", Musician.Utils.Highlight(name))
+		msg = string.gsub(msg, "{name}", Musician.Utils.Highlight(Musician.Utils.EscapeText(oldName)))
+		msg = string.gsub(msg, "{newName}", Musician.Utils.Highlight(Musician.Utils.EscapeText(name)))
 		Musician.Utils.Print(msg)
 	end
 end

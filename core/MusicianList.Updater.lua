@@ -217,7 +217,7 @@ local function updateTo5(onComplete)
 				-- Processing new song
 				currentSong = MusicianList_Storage.data[songIds[currentSongIndex]]
 				Musician.Utils.Debug(MODULE_NAME, "Updating song to MUS6 format", currentSong.name)
-				updaterFrame.songLabel:SetText(currentSong.name)
+				updaterFrame.songLabel:SetText(Musician.Utils.EscapeText(currentSong.name))
 				rawSongData = ''
 				newSongData = ''
 				currentSongChunkIndex = 0
@@ -456,7 +456,7 @@ local function updateTo6(onComplete)
 			-- Update progress bar
 			local progression = (currentSongIndex - 1) / #songIds
 			updaterFrame.progressBar:SetWidth(progression * updaterFrame.progressBarBackground:GetWidth())
-			updaterFrame.songLabel:SetText(song.name)
+			updaterFrame.songLabel:SetText(Musician.Utils.EscapeText(song.name))
 		end
 
 		-- Step 1: Extract chunks
@@ -637,6 +637,63 @@ local function updateTo7(onComplete)
 	MusicianList.Updater.UpdateDBNext(onComplete)
 end
 
+--- Perform updates from v7 to v8, if necessary
+-- Unescape the || sequences into | in song titles and IDs
+-- @param onComplete (function)
+local function updateTo8(onComplete)
+	local LibDeflate = LibStub:GetLibrary("LibDeflate")
+
+	-- Find songs having escaped | characters in their titles
+	local renamedSongs = {}
+	for id, songData in pairs(MusicianList_Storage.data) do
+		if string.find(songData.name, '||', 1, true) then
+			table.insert(renamedSongs, { id = id, songData = songData })
+		end
+	end
+
+	-- Process in a stable order so that the deduplicated names are predictable
+	table.sort(renamedSongs, function(a, b) return a.id < b.id end)
+
+	-- Remove all renamed songs first to free their IDs
+	for _, renamedSong in ipairs(renamedSongs) do
+		MusicianList_Storage.data[renamedSong.id] = nil
+	end
+
+	for _, renamedSong in ipairs(renamedSongs) do
+		local songData = renamedSong.songData
+
+		-- Unescape name and make sure it does not collide with an existing song
+		local name = Musician.Utils.NormalizeSongName((string.gsub(songData.name, '||', '|')))
+		local uniqueName = name
+		local index = 1
+		while MusicianList_Storage.data[MusicianList.GetSongId(uniqueName)] ~= nil do
+			uniqueName = name .. ' (' .. index .. ')'
+			index = index + 1
+		end
+		name = uniqueName
+
+		Musician.Utils.Debug(MODULE_NAME, "Unescape song title", songData.name, name)
+
+		-- Update song title in compressed song data (header is kept as is)
+		local headerLength = #Musician.FILE_HEADER_COMPRESSED
+		local cursor = headerLength + 1
+		local titleCompressedChunkLength = Musician.Utils.UnpackNumber(string.sub(songData.data, cursor, cursor + 1))
+		cursor = cursor + titleCompressedChunkLength + 2
+		local newTitleChunk = Musician.Utils.PackNumber(#name, 2) .. name
+		local newTitleCompressedChunk = LibDeflate:CompressDeflate(newTitleChunk, { level = 9 })
+		songData.data = string.sub(songData.data, 1, headerLength) ..
+			Musician.Utils.PackNumber(#newTitleCompressedChunk, 2) .. newTitleCompressedChunk ..
+			string.sub(songData.data, cursor)
+		songData.name = name
+
+		-- Store with the new ID
+		MusicianList_Storage.data[MusicianList.GetSongId(name)] = songData
+	end
+
+	MusicianList_Storage.version = 8
+	MusicianList.Updater.UpdateDBNext(onComplete)
+end
+
 --- Update database
 -- @param onComplete (function) Run when update process is complete
 function MusicianList.Updater.UpdateDBNext(onComplete)
@@ -648,6 +705,8 @@ function MusicianList.Updater.UpdateDBNext(onComplete)
 		updateTo6(onComplete)
 	elseif MusicianList_Storage.version == 6 then
 		updateTo7(onComplete)
+	elseif MusicianList_Storage.version == 7 then
+		updateTo8(onComplete)
 	else
 		Musician.Utils.Print(MusicianList.Msg.UPDATING_DB_COMPLETE)
 		onComplete()
